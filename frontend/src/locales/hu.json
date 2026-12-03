@@ -1529,6 +1529,8 @@
     "otherCategories": "Other categories",
     "noCategories": "No categories yet",
     "total": "Budget {{amount}}",
+    "totalIncome": "Income {{amount}}",
+    "totalInvestment": "Investment {{amount}}",
     "saved": "Budgets saved",
     "budgetFor": "Budget for {{category}}",
     "invalidAmount": "Adjon meg egy érvényes, legalább nulla összeget.",

@@ -1597,6 +1597,8 @@
     "otherCategories": "Ostatné kategórie",
     "noCategories": "Zatiaľ žiadne kategórie",
     "total": "Rozpočet {{amount}}",
+    "totalIncome": "Income {{amount}}",
+    "totalInvestment": "Investment {{amount}}",
     "saved": "Rozpočty uložené",
     "budgetFor": "Rozpočet pre {{category}}",
     "invalidAmount": "Zadajte platnú sumu nula alebo viac.",

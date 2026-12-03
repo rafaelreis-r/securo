@@ -1529,6 +1529,8 @@
     "otherCategories": "その他のカテゴリ",
     "noCategories": "カテゴリはまだありません",
     "total": "予算 {{amount}}",
+    "totalIncome": "Income {{amount}}",
+    "totalInvestment": "Investment {{amount}}",
     "saved": "予算を保存しました",
     "budgetFor": "{{category}}の予算",
     "invalidAmount": "0以上の有効な金額を入力してください。",

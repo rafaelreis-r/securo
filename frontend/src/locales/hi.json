@@ -1529,6 +1529,8 @@
     "otherCategories": "अन्य श्रेणियाँ",
     "noCategories": "अभी कोई श्रेणी नहीं",
     "total": "बजट {{amount}}",
+    "totalIncome": "Income {{amount}}",
+    "totalInvestment": "Investment {{amount}}",
     "saved": "बजट सहेजे गए",
     "budgetFor": "{{category}} के लिए बजट",
     "invalidAmount": "शून्य या उससे अधिक की मान्य राशि दर्ज करें।",

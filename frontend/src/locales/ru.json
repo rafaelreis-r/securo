@@ -1546,6 +1546,8 @@
     "otherCategories": "Другие категории",
     "noCategories": "Категорий пока нет",
     "total": "Бюджет {{amount}}",
+    "totalIncome": "Income {{amount}}",
+    "totalInvestment": "Investment {{amount}}",
     "saved": "Бюджеты сохранены",
     "budgetFor": "Бюджет для {{category}}",
     "invalidAmount": "Введите допустимую сумму не меньше нуля.",

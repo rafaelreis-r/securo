@@ -1582,6 +1582,8 @@
     "otherCategories": "Inne kategorie",
     "noCategories": "Brak kategorii",
     "total": "Budżet {{amount}}",
+    "totalIncome": "Income {{amount}}",
+    "totalInvestment": "Investment {{amount}}",
     "saved": "Budżety zapisane",
     "budgetFor": "Budżet dla {{category}}",
     "invalidAmount": "Wpisz prawidłową kwotę równą zero lub większą.",

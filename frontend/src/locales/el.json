@@ -1529,6 +1529,8 @@
     "otherCategories": "Άλλες κατηγορίες",
     "noCategories": "Δεν υπάρχουν ακόμη κατηγορίες",
     "total": "Προϋπολογισμός {{amount}}",
+    "totalIncome": "Income {{amount}}",
+    "totalInvestment": "Investment {{amount}}",
     "saved": "Οι προϋπολογισμοί αποθηκεύτηκαν",
     "budgetFor": "Προϋπολογισμός για {{category}}",
     "invalidAmount": "Εισαγάγετε έγκυρο ποσό μηδέν ή μεγαλύτερο.",

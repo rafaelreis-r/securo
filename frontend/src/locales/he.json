@@ -1541,6 +1541,8 @@
     "otherCategories": "קטגוריות אחרות",
     "noCategories": "אין עדיין קטגוריות",
     "total": "תקציב {{amount}}",
+    "totalIncome": "Income {{amount}}",
+    "totalInvestment": "Investment {{amount}}",
     "saved": "התקציבים נשמרו",
     "budgetFor": "תקציב עבור {{category}}",
     "invalidAmount": "הזינו סכום תקין של אפס ומעלה.",

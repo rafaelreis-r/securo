@@ -1531,6 +1531,8 @@
     "otherCategories": "Overige categorieën",
     "noCategories": "Nog geen categorieën",
     "total": "Budget {{amount}}",
+    "totalIncome": "Income {{amount}}",
+    "totalInvestment": "Investment {{amount}}",
     "saved": "Budgetten opgeslagen",
     "budgetFor": "Budget voor {{category}}",
     "invalidAmount": "Vul een geldig bedrag van nul of meer in.",
