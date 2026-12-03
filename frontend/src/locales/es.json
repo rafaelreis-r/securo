@@ -4061,6 +4061,19 @@
     }
   },
   "spending": {
-    "hint": "Haz clic en una categoría para ver sus transacciones; haz clic en una transacción para cambiar su categoría."
+    "hint": "Click a group to open its categories, then a place and its transactions. Click a transaction to change its category.",
+    "total": "Month total",
+    "noGroup": "No group",
+    "loadError": "Couldn't load the transactions.",
+    "cardFinal": "Card ending {{last4}}",
+    "card": "Card",
+    "method": {
+      "pix": "Pix",
+      "boleto": "Boleto",
+      "debit": "Account debit"
+    },
+    "count": "{{count}}×",
+    "pending": "pending",
+    "expected": "Recurring expected this month"
   }
 }

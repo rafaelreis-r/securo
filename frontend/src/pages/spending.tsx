@@ -21,8 +21,7 @@ import { useCollectionFilter } from '@/contexts/collection-filter-context'
 import { MonthPicker } from '@/components/ui/monthpicker'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PageHeader } from '@/components/page-header'
-import { SpendingByCategoryCard } from '@/components/spending-by-category-card'
-import { TransactionDrillDown, type DrillDownFilter } from '@/components/transaction-drill-down'
+import { SpendingDrillDown } from '@/components/spending-drill-down'
 import { TransactionDialog, type TransactionSavePayload } from '@/components/transaction-dialog'
 import type { Transaction } from '@/types'
 
@@ -31,10 +30,11 @@ const STEP_BUTTON = 'h-8 w-8 flex items-center justify-center rounded-lg border 
 const PICKER_BUTTON = 'inline-flex items-center justify-center gap-2 border border-border rounded-lg px-3 py-1.5 text-sm bg-card text-foreground hover:bg-muted/50 transition-all cursor-pointer'
 
 /**
- * Spending by category on a page of its own: the dashboard card, full height,
- * for one month. A category opens its transactions on the right, and a
- * transaction opens the editor, so a wrong category is fixed where it shows.
- * The month lives in the URL (?month=YYYY-MM) so a link opens the same view.
+ * Spending for one month, opened level by level: category group, category,
+ * the places the money went, then the transactions. A transaction opens the
+ * editor, so a wrong category is fixed where it shows. The month and the open
+ * group and category live in the URL (?month=YYYY-MM&group=…&category=…), so
+ * a link opens the same view.
  */
 export default function SpendingPage() {
   const { t, i18n } = useTranslation()
@@ -48,14 +48,19 @@ export default function SpendingPage() {
     : todayInTimezone(timeZone).slice(0, 7)
   const { activeAccountIds } = useCollectionFilter()
   const [monthCalOpen, setMonthCalOpen] = useState(false)
-  const [drillDown, setDrillDown] = useState<DrillDownFilter | null>(null)
   const [editingTx, setEditingTx] = useState<Transaction | null>(null)
+  const openGroupId = searchParams.get('group')
+  const openCategoryId = searchParams.get('category')
 
-  const setMonth = (value: string) => {
+  const setParams = (values: Record<string, string | null>) => {
     const next = new URLSearchParams(searchParams)
-    next.set('month', value)
+    for (const [key, value] of Object.entries(values)) {
+      if (value === null) next.delete(key)
+      else next.set(key, value)
+    }
     setSearchParams(next, { replace: true })
   }
+  const setMonth = (value: string) => setParams({ month: value })
   const monthTitle = monthLabel(month, uiLocale).replace(/^\p{L}/u, (letter) => letter.toLocaleUpperCase(uiLocale))
 
   const { data: categoriesList } = useQuery({ queryKey: ['categories'], queryFn: categoriesApi.list })
@@ -106,17 +111,17 @@ export default function SpendingPage() {
     <div>
       <PageHeader section={t('nav.groupSetup')} title={t('nav.spending')} action={picker} />
       <p className="mb-3 text-xs text-muted-foreground">{t('spending.hint')}</p>
-      <SpendingByCategoryCard
+      <SpendingDrillDown
         month={month}
         accountIds={activeAccountIds}
-        onSelectCategory={setDrillDown}
-        className="min-h-[320px]"
-      />
-
-      <TransactionDrillDown
-        filter={drillDown ? { ...drillDown, account_ids: drillDown.account_ids ?? activeAccountIds ?? undefined } : null}
-        onClose={() => setDrillDown(null)}
-        onTransactionClick={(tx) => setEditingTx(tx)}
+        categories={categoriesList ?? []}
+        groups={categoryGroupsList ?? []}
+        accounts={(accountsList ?? []).map((a) => ({ id: a.id, name: getAccountName(a), type: a.type }))}
+        openGroupId={openGroupId}
+        openCategoryId={openCategoryId}
+        onOpenGroup={(groupId) => setParams({ group: groupId, category: null })}
+        onOpenCategory={(categoryId) => setParams({ category: categoryId })}
+        onOpenTransaction={(tx) => setEditingTx(tx)}
       />
 
       <TransactionDialog
