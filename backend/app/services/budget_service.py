@@ -753,8 +753,10 @@ async def copy_monthly_budgets(
             continue
         overrides = target_overrides.get(cat_id)
         if overrides:
-            for override in overrides:
-                override.amount = new_amount
+            # Rows of the same month add up, so the amount goes on one of them
+            # and the others drop to zero instead of each repeating it.
+            for index, override in enumerate(overrides):
+                override.amount = new_amount if index == 0 else Decimal("0.00")
                 changed.append(override)
         else:
             new_budget = Budget(

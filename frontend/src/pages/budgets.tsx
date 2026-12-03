@@ -211,7 +211,14 @@ export default function BudgetsPage() {
   const operations = allCategories.flatMap((category) => dirtyCategoryIds.has(category.id) ? planFor(category.id) : [])
   const changedCategories = new Set(allCategories.filter((category) => dirtyCategoryIds.has(category.id) && planFor(category.id).length > 0).map((category) => category.id))
   const invalidCategories = new Set(allCategories.filter((category) => parsedDraftFor(category.id) === null).map((category) => category.id))
-  const totalBudget = allCategories.reduce((sum, category) => sum + (parsedDraftFor(category.id) ?? 0), 0)
+  // Income and investment targets are not spending: the footer adds each
+  // nature on its own, so income never inflates the spending budget.
+  const totalOf = (kinds: (kind: Category['kind']) => boolean) => allCategories
+    .filter((category) => kinds(category.kind))
+    .reduce((sum, category) => sum + (parsedDraftFor(category.id) ?? 0), 0)
+  const totalBudget = totalOf((kind) => kind === 'fixed' || kind === 'variable' || kind === 'occasional')
+  const totalIncome = totalOf((kind) => kind === 'income')
+  const totalInvestment = totalOf((kind) => kind === 'investment')
   const rowFor = (suggestion: BudgetSuggestion) =>
     suggestEdits[suggestion.category_id] ?? { checked: !suggestion.existing_budget, amount: String(suggestion.suggested_amount) }
   const suggestionByCategory = new Map((suggestionData?.suggestions ?? []).map((suggestion) => [suggestion.category_id, suggestion]))
@@ -542,8 +549,10 @@ export default function BudgetsPage() {
         )}>
           <div className="mx-auto max-w-7xl px-3 md:px-6 pb-4 md:pb-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-card border border-border shadow-xl rounded-2xl px-4 py-3">
-              <div className="text-sm tabular-nums">
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm tabular-nums">
                 <span className="font-semibold text-foreground">{t('budgets.total', { amount: fmt(totalBudget) })}</span>
+                {totalInvestment !== 0 && <span className="text-muted-foreground">{t('budgets.totalInvestment', { amount: fmt(totalInvestment) })}</span>}
+                {totalIncome !== 0 && <span className="text-muted-foreground">{t('budgets.totalIncome', { amount: fmt(totalIncome) })}</span>}
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <Button variant="outline" size="sm" disabled={operations.length === 0 || saveMutation.isPending} onClick={() => setDraftState(emptyDrafts())}>

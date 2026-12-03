@@ -61,6 +61,31 @@ describe('Budget copy dialog', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
+  it('lists the categories the target month already has at the same amount instead of hiding them', async () => {
+    const { user } = renderWithProviders(
+      <BudgetCopyDialog open onOpenChange={vi.fn()} targetMonth="2026-10" targetBudgets={[{ ...budget('b-rent', 'rent', 900, '2026-09-01'), is_recurring: true }]} targetRefreshing={false} />,
+    )
+
+    await screen.findByText(t('budgets.copyPreviewCount', { count: 1 }))
+    await user.click(screen.getByRole('radio', { name: t('budgets.copyOverwrite') }))
+    // The recurring rent already reaches October: only food is written, and
+    // rent shows up as already there rather than as left out.
+    expect(screen.getByText(t('budgets.copyPreviewCount', { count: 1 }))).toBeInTheDocument()
+    expect(screen.getByText(t('budgets.copyPreviewTotal', { amount: '$300.00' }))).toBeInTheDocument()
+    expect(screen.getByText(t('budgets.copyPreviewKept', { count: 1, amount: '$900.00' }))).toBeInTheDocument()
+  })
+
+  it('says every category is already there when the target month matches the source', async () => {
+    renderWithProviders(
+      <BudgetCopyDialog open onOpenChange={vi.fn()} targetMonth="2026-10" targetBudgets={[budget('r', 'rent', 900, '2026-10-01'), budget('f', 'food', 300, '2026-10-01')]} targetRefreshing={false} />,
+    )
+
+    expect(await screen.findByText(t('budgets.copyPreviewKept', { count: 2, amount: '$1,200.00' }))).toBeInTheDocument()
+    expect(screen.getByText(t('budgets.copyPreviewCount', { count: 0 }))).toBeInTheDocument()
+    expect(screen.queryByText(t('budgets.copyPreviewEmpty'))).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('budgets.copyConfirm') })).toBeDisabled()
+  })
+
   it('replaces the existing budgets and applies the percentage adjustment', async () => {
     const { user } = renderWithProviders(
       <BudgetCopyDialog open onOpenChange={vi.fn()} targetMonth="2026-10" targetBudgets={[budget('b-rent-oct', 'rent', 900, '2026-10-01')]} targetRefreshing={false} />,
@@ -154,9 +179,9 @@ describe('Budget copy dialog', () => {
       />,
     )
 
-    // In keep mode the target's Rent means nothing is copied; replacing it is
-    // what makes the two amounts comparable.
-    await screen.findByText(t('budgets.copyPreviewEmpty'))
+    // In keep mode the target's Rent stays as it is; replacing it is what
+    // makes the two amounts comparable.
+    await screen.findByText(t('budgets.copyPreviewKept', { count: 1, amount: '$100.01' }))
     await user.click(screen.getByRole('radio', { name: t('budgets.copyOverwrite') }))
     await screen.findByText(t('budgets.copyPreviewCount', { count: 1 }))
     await user.type(screen.getByLabelText(t('budgets.copyAdjustment')), '0.004999999')
@@ -167,9 +192,9 @@ describe('Budget copy dialog', () => {
     expect(screen.getByText(t('budgets.copyPreviewTotal', { amount: '$100.00' }))).toBeInTheDocument()
   })
 
-  it('counts one category when two people have an override for it', async () => {
+  it('counts one category, with both amounts, when two people have an override for it', async () => {
     // The unique constraint is per user, so a workspace can hold one September
-    // Rent row per editor; the service resolves one allocation per category.
+    // Rent row per editor; the service adds them up into one category amount.
     api.budgets.list.mockResolvedValue([
       budget('b-rent-1', 'rent', 900),
       budget('b-rent-2', 'rent', 1000),
@@ -179,7 +204,7 @@ describe('Budget copy dialog', () => {
     )
 
     expect(await screen.findByText(t('budgets.copyPreviewCount', { count: 1 }))).toBeInTheDocument()
-    expect(screen.getByText(t('budgets.copyPreviewTotal', { amount: '$1,000.00' }))).toBeInTheDocument()
+    expect(screen.getByText(t('budgets.copyPreviewTotal', { amount: '$1,900.00' }))).toBeInTheDocument()
   })
 
   it('refuses an adjusted amount over the budget limit, even for a category it would skip', async () => {
@@ -188,8 +213,8 @@ describe('Budget copy dialog', () => {
       <BudgetCopyDialog open onOpenChange={vi.fn()} targetMonth="2026-10" targetBudgets={[budget('b-rent-oct', 'rent', 900, '2026-10-01')]} targetRefreshing={false} />,
     )
 
-    // In keep mode the target's Rent means nothing is copied before adjusting.
-    await screen.findByText(t('budgets.copyPreviewEmpty'))
+    // In keep mode the target's Rent stays as it is before adjusting.
+    await screen.findByText(t('budgets.copyPreviewKept', { count: 1, amount: '$900.00' }))
     await user.type(screen.getByLabelText(t('budgets.copyAdjustment')), '1000')
 
     // The target already has Rent, so in keep mode the copy would skip it —
