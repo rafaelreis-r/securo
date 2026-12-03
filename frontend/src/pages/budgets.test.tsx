@@ -124,6 +124,30 @@ describe('Budget settings page', () => {
     expect(api.budgets.update).toHaveBeenCalledWith('b-rent', { amount: 950, effective_month: '2026-10-01' })
     expect(api.budgets.delete).not.toHaveBeenCalledWith('b-food-zero')
   })
+
+  it('keeps income and investment targets out of the spending total', async () => {
+    api.categoryGroups.listIncludingHidden.mockResolvedValue([
+      {
+        id: 'g', user_id: 'u', name: 'Housing', icon: 'home', color: '#000', position: 0, is_system: false, is_hidden: false,
+        categories: [category('rent', 'Rent'), category('hidden', 'Archived utilities', true)],
+      },
+      {
+        id: 'r', user_id: 'u', name: 'Income', icon: 'wallet', color: '#000', position: 1, is_system: false, is_hidden: false,
+        categories: [{ ...category('salary', 'Salary'), kind: 'income' }, { ...category('invest', 'Investments'), kind: 'investment', treat_as_transfer: true }],
+      },
+    ])
+    api.budgets.list.mockResolvedValue([
+      rent, hiddenBudget,
+      { id: 'b-salary', user_id: 'u', category_id: 'salary', amount: 28000, month: '2026-08-01', is_recurring: true },
+      { id: 'b-invest', user_id: 'u', category_id: 'invest', amount: 5000, month: '2026-08-01', is_recurring: true },
+    ])
+    renderWithProviders(<BudgetsPage />)
+
+    // Rent 900 + archived utilities 120; salary and investments stand apart.
+    expect(await screen.findByText(t('budgets.total', { amount: '$1,020.00' }))).toBeInTheDocument()
+    expect(screen.getByText(t('budgets.totalIncome', { amount: '$28,000.00' }))).toBeInTheDocument()
+    expect(screen.getByText(t('budgets.totalInvestment', { amount: '$5,000.00' }))).toBeInTheDocument()
+  })
 })
 
 
