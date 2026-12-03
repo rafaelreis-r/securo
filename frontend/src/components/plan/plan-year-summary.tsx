@@ -38,9 +38,12 @@ export function PlanYearSummary({ grid, figure, money, locale, currentMonth }: {
 
   // In the actual figure, fixed and variable already count the installments
   // still to come; each such cell says how much of it has not happened yet.
-  const committedIn = (block: PlanBlock, index: number) => figure === 'actual'
-    ? grid.rows.find((row) => row.level === 'block' && row.block === block)?.cells[index]?.committed ?? 0
-    : 0
+  const blockRow = (block: PlanBlock) => grid.rows.find((row) => row.level === 'block' && row.block === block)
+  const committedIn = (block: PlanBlock, index: number) => figure === 'actual' ? blockRow(block)?.cells[index]?.committed ?? 0 : 0
+  const committedInTotal = (block: PlanBlock) => figure === 'actual' ? blockRow(block)?.total.committed ?? 0 : 0
+  const committedMark = (committed: number) => committed !== 0 && (
+    <Clock size={11} aria-hidden className="inline me-1 align-[-1px] text-amber-600 dark:text-amber-400" />
+  )
 
   // A month that has not happened shows only what installments already owe.
   const cells = (row: PlanSummaryRow, index: number, future: boolean) => {
@@ -57,7 +60,7 @@ export function PlanYearSummary({ grid, figure, money, locale, currentMonth }: {
               title={committed !== 0 ? t('plan.summary.includesCommitted', { amount: money(committed) }) : undefined}
               className={cn('px-3 py-2.5 text-end text-sm tabular-nums whitespace-nowrap', column === 'committed' ? 'text-muted-foreground' : 'text-foreground')}
             >
-              {committed !== 0 && <Clock size={11} aria-hidden className="inline me-1 align-[-1px] text-amber-600 dark:text-amber-400" />}
+              {committedMark(committed)}
               {hidden ? '—' : amount(row[column])}
             </td>
           )
@@ -89,9 +92,20 @@ export function PlanYearSummary({ grid, figure, money, locale, currentMonth }: {
         <tbody>
           <tr className="bg-muted/50 border-b-2 border-border font-semibold">
             <th scope="row" className="px-4 sm:px-5 py-3 text-start text-sm text-foreground">{t('plan.summary.yearTotal', { year: grid.year })}</th>
-            {COLUMNS.map((column) => (
-              <td key={column} className="px-3 py-3 text-end text-sm tabular-nums text-foreground whitespace-nowrap">{amount(total[column])}</td>
-            ))}
+            {COLUMNS.map((column) => {
+              const block = SPENDING_BLOCK[column]
+              const committed = block ? committedInTotal(block) : 0
+              return (
+                <td
+                  key={column}
+                  title={committed !== 0 ? t('plan.summary.includesCommitted', { amount: money(committed) }) : undefined}
+                  className="px-3 py-3 text-end text-sm tabular-nums text-foreground whitespace-nowrap"
+                >
+                  {committedMark(committed)}
+                  {amount(total[column])}
+                </td>
+              )
+            })}
             <td className={cn('px-4 sm:px-5 py-3 text-end text-sm tabular-nums whitespace-nowrap', resultClass(total.result))}>{amount(total.result)}</td>
           </tr>
         </tbody>
