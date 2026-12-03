@@ -377,6 +377,32 @@ async def test_year_grid_lists_installments_still_to_come(
 
 
 @pytest.mark.asyncio
+async def test_committed_counts_a_posted_future_installment_once_and_the_uncategorized(
+    client: AsyncClient, session: AsyncSession, auth_headers, plan_world, test_user, test_workspace,
+    monkeypatch,
+):
+    from app.services import plan_service
+
+    monkeypatch.setattr(plan_service, "app_today", lambda: date(2025, 5, 15))
+    s = Seed(session, test_user.id, test_workspace.id)
+    s.account = (await session.get(Account, (await _first_account_id(session, test_workspace.id))))
+    c = plan_world
+    # Posted but dated after today: committed, and not also a plain actual.
+    s.tx("100", "debit", date(2025, 5, 20), c["groceries"], installment_number=2, total_installments=3)
+    s.tx("40", "debit", date(2025, 5, 10), c["groceries"], installment_number=1, total_installments=3)
+    s.tx("70", "debit", date(2025, 6, 5), None, status="pending", installment_number=2, total_installments=2)
+    await session.commit()
+
+    resp = await client.get("/api/budgets/plan/year", params={"year": 2025}, headers=auth_headers)
+    assert resp.status_code == 200, resp.text
+    rows = resp.json()["rows"]
+    (groceries,) = [r for r in rows if r["level"] == "category" and r["name"] == "Groceries"]
+    assert (D(groceries["cells"][4]["actual"]), D(groceries["cells"][4]["committed"])) == (D("140"), D("100"))
+    (uncategorized,) = [r for r in rows if r["level"] == "category" and r["category_id"] is None]
+    assert (D(uncategorized["cells"][5]["actual"]), D(uncategorized["cells"][5]["committed"])) == (D("70"), D("70"))
+
+
+@pytest.mark.asyncio
 async def test_year_grid_nets_investment_and_opens_it_into_flows(
     client: AsyncClient, session: AsyncSession, auth_headers, plan_world, test_user, test_workspace
 ):

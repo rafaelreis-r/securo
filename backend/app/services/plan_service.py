@@ -251,6 +251,9 @@ def fold_month(
             )
         )
 
+    # Uncategorized posted credits stay out of the actual (they show as
+    # counter_flow); committed is already debits less credits, as it is for
+    # categories.
     d, c, k = debit.get(None, _ZERO), credit.get(None, _ZERO), committed.get(None, _ZERO)
     if d != 0 or c != 0 or k != 0:
         lines_by_block[PlanBlock.VARIABLE_SPENDING].append(
@@ -430,6 +433,9 @@ async def _load_committed_installments(
     The rows `_load_movements` leaves out for being pending or dated after
     today, narrowed to installments (`total_installments` set) in spending
     categories, on the same reporting date. Debits minus credits.
+
+    Counted whole: a split with group members comes off only once the row
+    posts, since the split offsets read posted rows dated up to today.
     """
     accounting_mode = await get_credit_card_accounting_mode(session)
     report_date = reporting_date_col(accounting_mode)

@@ -63,7 +63,7 @@ const cells = (planned: string | null, actual: string, block: string) =>
 
 const gridRow = (level: string, block: string, name: string, planned: string | null, actual: string, extra: Record<string, unknown> = {}) => ({
   level, block, name, group_id: null, group_name: null, category_id: null, kind: null,
-  cells: cells(planned, actual, block), total: { month: '2026-01-01', planned: planned === null ? null : String(Number(planned) * 12), actual: String(Number(actual) * 12), committed: '0.00' },
+  cells: cells(planned, actual, block), total: { month: '2026-01-01', planned: planned === null ? null : String(Number(planned) * 12), actual: String(Number(actual) * 12), committed: block === 'fixed_spending' ? '1500.00' : '0.00' },
   ...extra,
 })
 
@@ -197,6 +197,9 @@ describe('Plan page, year', () => {
     const [, , decemberFixed, , , decemberResult] = within(december).getAllByRole('cell')
     expect(decemberFixed).toHaveAttribute('title', t('plan.summary.includesCommitted', { amount: '$1,500.00' }))
     expect(decemberResult).toHaveAttribute('title', t('plan.summary.resultOwedOnly'))
+    // The year total of fixed carries those installments too, and says so.
+    const [, , yearFixed] = within(year).getAllByRole('cell')
+    expect(yearFixed).toHaveAttribute('title', t('plan.summary.includesCommitted', { amount: '$1,500.00' }))
   })
 
   it('links each month to its targets in Budgets', async () => {
