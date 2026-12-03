@@ -83,6 +83,7 @@ describe('Budget copy dialog', () => {
     expect(await screen.findByText(t('budgets.copyPreviewKept', { count: 2, amount: '$1,200.00' }))).toBeInTheDocument()
     expect(screen.getByText(t('budgets.copyPreviewCount', { count: 0 }))).toBeInTheDocument()
     expect(screen.queryByText(t('budgets.copyPreviewEmpty'))).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('budgets.copyConfirm') })).toBeDisabled()
   })
 
   it('replaces the existing budgets and applies the percentage adjustment', async () => {
@@ -191,9 +192,9 @@ describe('Budget copy dialog', () => {
     expect(screen.getByText(t('budgets.copyPreviewTotal', { amount: '$100.00' }))).toBeInTheDocument()
   })
 
-  it('counts one category when two people have an override for it', async () => {
+  it('counts one category, with both amounts, when two people have an override for it', async () => {
     // The unique constraint is per user, so a workspace can hold one September
-    // Rent row per editor; the service resolves one allocation per category.
+    // Rent row per editor; the service adds them up into one category amount.
     api.budgets.list.mockResolvedValue([
       budget('b-rent-1', 'rent', 900),
       budget('b-rent-2', 'rent', 1000),
@@ -203,7 +204,7 @@ describe('Budget copy dialog', () => {
     )
 
     expect(await screen.findByText(t('budgets.copyPreviewCount', { count: 1 }))).toBeInTheDocument()
-    expect(screen.getByText(t('budgets.copyPreviewTotal', { amount: '$1,000.00' }))).toBeInTheDocument()
+    expect(screen.getByText(t('budgets.copyPreviewTotal', { amount: '$1,900.00' }))).toBeInTheDocument()
   })
 
   it('refuses an adjusted amount over the budget limit, even for a category it would skip', async () => {

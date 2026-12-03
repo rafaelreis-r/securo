@@ -256,6 +256,30 @@ async def test_copy_updates_another_members_override_instead_of_adding_a_second_
 
 
 @pytest.mark.asyncio
+async def test_copy_with_overwrite_keeps_the_category_total_when_two_members_hold_an_override(
+    session: AsyncSession, test_user, test_workspace, test_categories
+):
+    cat = test_categories[0].id
+    member = await _second_member(session, test_workspace.id)
+    session.add_all([
+        _budget(test_user.id, test_workspace.id, cat, "200.00", date(2026, 7, 1)),
+        _budget(test_user.id, test_workspace.id, cat, "30.00", date(2026, 8, 1)),
+        _budget(member.id, test_workspace.id, cat, "40.00", date(2026, 8, 1)),
+    ])
+    await session.commit()
+
+    await copy_monthly_budgets(
+        session, test_workspace.id, test_user.id,
+        source_month=date(2026, 7, 1), target_month=date(2026, 8, 1),
+        overwrite_existing=True,
+    )
+
+    # Both August rows add up, so the copied 200 lands once, not once per row.
+    august = await get_budgets(session, test_workspace.id, date(2026, 8, 1))
+    assert sum(b.amount for b in august if b.category_id == cat) == Decimal("200.00")
+
+
+@pytest.mark.asyncio
 async def test_rollover_and_forecast_use_projected_spend_for_future_months(
     session: AsyncSession, test_user, test_workspace, test_categories
 ):
