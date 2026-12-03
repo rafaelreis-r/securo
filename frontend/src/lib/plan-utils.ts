@@ -5,10 +5,10 @@ import type { MonthPlan, PlanBlock, PlanBlockSummary, PlanGridCell, PlanGridRow,
 type Decimal = number | string
 type Raw<T, K extends keyof T> = Omit<T, K> & { [P in K]: T[P] extends number ? Decimal : Decimal | null }
 
-type RawLine = Raw<PlanLine, 'planned' | 'actual' | 'counter_flow'>
-type RawBlock = Omit<Raw<PlanBlockSummary, 'planned' | 'actual'>, 'lines'> & { lines: RawLine[] }
+type RawLine = Raw<PlanLine, 'planned' | 'actual' | 'counter_flow' | 'committed'>
+type RawBlock = Omit<Raw<PlanBlockSummary, 'planned' | 'actual' | 'committed'>, 'lines'> & { lines: RawLine[] }
 type RawMonthPlan = Omit<Raw<MonthPlan, 'income_planned'>, 'blocks'> & { blocks: RawBlock[] }
-type RawCell = Raw<PlanGridCell, 'planned' | 'actual'>
+type RawCell = Raw<PlanGridCell, 'planned' | 'actual' | 'committed'>
 type RawGridRow = Omit<PlanGridRow, 'cells' | 'total'> & { cells: RawCell[]; total: RawCell }
 type RawYearGrid = Omit<YearGrid, 'rows' | 'committed'> & { rows: RawGridRow[]; committed?: Decimal[] }
 
@@ -24,18 +24,20 @@ export function normalizeMonthPlan(raw: RawMonthPlan): MonthPlan {
       ...block,
       planned: optionalAmount(block.planned),
       actual: amount(block.actual),
+      committed: amount(block.committed),
       lines: block.lines.map((line) => ({
         ...line,
         planned: optionalAmount(line.planned),
         actual: amount(line.actual),
         counter_flow: amount(line.counter_flow),
+        committed: amount(line.committed),
       })),
     })),
   }
 }
 
 function normalizeCell(cell: RawCell): PlanGridCell {
-  return { ...cell, planned: optionalAmount(cell.planned), actual: amount(cell.actual) }
+  return { ...cell, planned: optionalAmount(cell.planned), actual: amount(cell.actual), committed: amount(cell.committed) }
 }
 
 export function normalizeYearGrid(raw: RawYearGrid): YearGrid {
@@ -119,7 +121,7 @@ export interface PlanSummaryRow {
   variable: number | null
   /** Income minus net investment, fixed and variable: the cash left. Negative: the month does not close. */
   result: number | null
-  /** Installments already on the books still to count that month; null when none. */
+  /** Installments still to come that month, already inside `fixed` and `variable` in the actual figure; null when none. */
   committed: number | null
 }
 
@@ -138,8 +140,9 @@ function summaryRow(month: string, income: number | null, investment: number | n
  * income, investment, fixed and variable spending, and the result, plus the
  * year total of each column. `planned` leaves a block null when it has no
  * target that month; a month with no target at all has a null result.
- * `committed` (installments still to come) is the same in both figures and
- * stays out of the result: the targets already cover that spending.
+ * `committed` (installments still to come) is the same in both figures. The
+ * actual figure already counts it in fixed and variable, so its result is
+ * what the month owes so far; the targets already cover that spending.
  */
 export function summarizeYear(grid: YearGrid, figure: PlanFigure): { months: PlanSummaryRow[]; total: PlanSummaryRow } {
   const blockCells = (block: PlanBlock) => grid.rows.find((row) => row.level === 'block' && row.block === block)?.cells ?? []

@@ -4237,7 +4237,9 @@
       "byCategory": "By category",
       "hint": "Click a month to adjust its targets in Budgets. Investment is net: applied minus redeemed. Result = income minus net investment, fixed and variable spending, the cash left. Installments: card installments already on the books still to come that month.",
       "committed": "Installments",
-      "committedHint": "Card installments already on the books that will still fall in that month."
+      "committedHint": "Card installments that will still fall in that month. In Actual they are already counted in Fixed and Variable.",
+      "includesCommitted": "Includes {{amount}} in card installments still to come",
+      "resultOwedOnly": "Only what card installments already owe; income has not come in yet."
     },
     "flow": {
       "applied": "Vklady",

@@ -1303,6 +1303,8 @@ export interface PlanLine {
   actual: number
   /** Movements against the kind's direction; non-zero means mixed flows. */
   counter_flow: number
+  /** Part of `actual` that is card installments still to come: owed, not yet happened. */
+  committed: number
   /** Actual over the month's actual income, as a ratio (0.1 = 10%). */
   share_of_income: number | null
 }
@@ -1311,6 +1313,8 @@ export interface PlanBlockSummary {
   block: PlanBlock
   planned: number | null
   actual: number
+  /** Part of `actual` that is card installments still to come. */
+  committed: number
   /** Spending: passing the target is bad. Income/investment: falling short is. */
   over_is_bad: boolean
   share_of_income: number | null
@@ -1328,6 +1332,8 @@ export interface PlanGridCell {
   month: string
   planned: number | null
   actual: number
+  /** Part of `actual` that is card installments still to come. */
+  committed: number
 }
 
 export interface PlanGridRow {
@@ -1361,7 +1367,7 @@ export interface YearSources {
 export interface YearGrid {
   year: number
   rows: PlanGridRow[]
-  /** Installments still to count, per month Jan..Dec (spending only). */
+  /** Installments still to come, per month Jan..Dec (spending only); already inside the rows' actual. */
   committed: number[]
 }
 
