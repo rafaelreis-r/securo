@@ -73,15 +73,15 @@ function toFraction(value: number): { numerator: bigint; denominator: bigint } {
 }
 
 /**
- * `amount` in cents with the percentage adjustment applied, rounded to cents
+ * `cents` with the percentage adjustment applied, rounded to cents
  * the way the copy endpoint rounds it before saving (Decimal ROUND_HALF_UP:
  * on a tie, away from zero). The arithmetic is exact, so a value just below
  * the tie is never rounded up into one, and summing these keeps the preview
  * equal to what the copy writes.
  */
-function adjustedCents(amount: number | string, adjustmentPercent: number): number {
-  const cents = BigInt(amountToCents(amount))
-  if (adjustmentPercent === 0) return Number(cents)
+function adjustedCents(amountCents: number, adjustmentPercent: number): number {
+  const cents = BigInt(amountCents)
+  if (adjustmentPercent === 0) return amountCents
   // multiplier = 1 + adjustmentPercent / 100, as the fraction below.
   const { numerator, denominator } = toFraction(adjustmentPercent)
   const scale = 100n * denominator
@@ -148,14 +148,15 @@ export function BudgetCopyDialog({ open, onOpenChange, targetMonth, targetBudget
   // resolves to, and in replace mode also one already at the copied amount.
   // The preview therefore counts what the copy writes, not every source row.
   const preview = useMemo(() => {
-    const targetCents = new Map(
-      targetBudgets.map((budget) => [budget.category_id, adjustedCents(budget.amount, 0)]),
-    )
-    // Two people can each hold an override for the same category; the service
-    // keeps one entry per category, so the preview does too instead of
-    // counting both rows.
-    const sourceByCategory = new Map<string, Budget>()
-    for (const budget of sourceBudgets ?? []) sourceByCategory.set(budget.category_id, budget)
+    // Two people can each hold a budget for the same category; the service
+    // adds their rows up per category, so the preview does too.
+    const centsByCategory = (budgets: Budget[]) => {
+      const cents = new Map<string, number>()
+      for (const budget of budgets) cents.set(budget.category_id, (cents.get(budget.category_id) ?? 0) + amountToCents(budget.amount))
+      return cents
+    }
+    const targetCents = centsByCategory(targetBudgets)
+    const sourceCents = centsByCategory(sourceBudgets ?? [])
 
     const rows: number[] = []
     // Categories the target month already resolves to keep their amount
@@ -163,8 +164,8 @@ export function BudgetCopyDialog({ open, onOpenChange, targetMonth, targetBudget
     // vanishing from the preview.
     const kept: number[] = []
     let overLimit = false
-    for (const [categoryId, budget] of sourceByCategory) {
-      const copiedCents = adjustedCents(budget.amount, adjustmentPercent)
+    for (const [categoryId, cents] of sourceCents) {
+      const copiedCents = adjustedCents(cents, adjustmentPercent)
       // The service rejects the whole request over the limit, even for a
       // category it would otherwise skip.
       if (copiedCents >= MAX_BUDGET_CENTS) overLimit = true
