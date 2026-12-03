@@ -1,12 +1,14 @@
 // The app configures the default i18next instance (see lib/i18n.ts); reading
 // it here avoids importing that module and its browser-only setup.
 import i18n from 'i18next'
+import { quotaMessageKey } from '@/lib/quota'
 
 /**
  * Backend messages the user can trigger from the UI, mapped to translation
  * keys. The API answers in English; without this the toast would too.
  * Matching is on the exact message, so a backend wording change falls back
- * to the English text instead of showing the wrong translation.
+ * to the English text instead of showing the wrong translation. Messages that
+ * spell a number into the sentence are matched by `MESSAGE_PATTERNS` instead.
  */
 const KNOWN_MESSAGES: Record<string, string> = {
   'Enter a valid http or https endpoint URL': 'agents.connections.baseUrlInvalid',
@@ -38,10 +40,95 @@ const KNOWN_MESSAGES: Record<string, string> = {
   'Undo the split across categories before linking it as a transfer': 'categoryLines.errors.undoFirstTransfer',
   'Undo the split across categories before splitting among people': 'categoryLines.errors.undoFirstGroupSplit',
   'Undo the split across categories before adding a mortgage breakdown': 'categoryLines.errors.undoFirstMortgage',
+  'A transfer cannot be linked as a reimbursement': 'reimbursements.errors.transfer',
+  'A transaction left out of reports cannot be linked as a reimbursement': 'reimbursements.errors.excluded',
+  'This transaction cannot be linked as a reimbursement': 'reimbursements.errors.notLinkable',
+  'A transaction with no amount cannot be linked as a reimbursement': 'reimbursements.errors.noAmount',
+  'A transaction in an ignored or transfer category cannot be linked as a reimbursement': 'reimbursements.errors.category',
+  'A transaction split among people cannot be linked as a reimbursement': 'reimbursements.errors.groupSplit',
+  'A reimbursement cannot have reimbursements of its own': 'reimbursements.errors.chain',
+  'A transaction with reimbursements of its own cannot be a reimbursement': 'reimbursements.errors.chain',
+  'A reimbursement must go in the opposite direction': 'reimbursements.errors.direction',
+  'A reimbursement cannot be allocated beyond its amount': 'reimbursements.errors.beyondAmount',
+  'The amount cannot be less than what is allocated out of it': 'reimbursements.errors.shrink',
+  'Unlink the reimbursements before changing the direction': 'reimbursements.errors.unlinkFirstDirection',
+  'Unlink the reimbursements before splitting among people': 'reimbursements.errors.unlinkFirstGroupSplit',
+  'A recurring transaction with the same description, frequency and start date already exists':
+    'recurring.duplicate',
+  'This transaction already belongs to a recurring transaction':
+    'recurring.alreadyLinked',
   'This category is used in transactions split across categories. Change those splits first.':
     'categoryLines.errors.categoryInUse',
   'Transactions split across categories cannot move into an ignored or hidden category.':
     'categoryLines.errors.destinationInvalid',
+  'These budgets are in different currencies and there is no exchange rate for their month to combine them.':
+    'categoryLines.errors.mergeNeedsRate',
+  'This workspace is suspended, so it can be read and exported but not changed': 'workspaceStatus.error',
+  'This account is being closed, so it can be read and exported but not changed': 'accountClosing.error',
+  // Budget amount bounds, raised by the schema as a 422 for every create,
+  // update and batch call.
+  'The budget limit must be at least 0.01': 'budgets.amountTooSmall',
+  'The budget limit is too large': 'budgets.amountTooLarge',
+  'The budget limit cannot be negative': 'budgets.amountNegative',
+  // The bounds of app/core/money.py, on a typed or a derived value.
+  'amount must be greater than zero': 'transactions.amountErrors.notPositive',
+  'amount must be at least 0.01': 'transactions.amountErrors.tooSmall',
+  'amount must be at most 9999999999999.99': 'transactions.amountErrors.tooLarge',
+  'amount cannot be null': 'transactions.amountErrors.required',
+  'amount_primary must be greater than zero': 'transactions.amountErrors.convertedNegative',
+  'amount_primary must be at most 9999999999999.99': 'transactions.amountErrors.convertedTooLarge',
+  'fx_rate_used must be greater than zero': 'transactions.amountErrors.rateNotPositive',
+  'fx_rate_used must be at most 9999999999.9999999999': 'transactions.amountErrors.rateTooLarge',
+  // Linking a transaction to a group settlement, refused by the service.
+  'Settlements linked to this transaction would exceed its amount':
+    'splitGroups.errorExceedsAmount',
+  'Only the receiver can link their incoming transaction':
+    'splitGroups.errorOnlyReceiver',
+  "Linked transaction must be your own credit in the settlement's currency":
+    'splitGroups.errorReceiverCurrency',
+  // The chat refusing on a managed instance (ADR 0064): the agent builder,
+  // the LLM connections and any agent other than the workspace's assistant.
+  'Not available on this instance': 'agents.globalChat.notAvailable',
+  'The assistant is not available right now. Try again in a moment.':
+    'agents.globalChat.managedUnavailable',
+  'Agent reached its tool-call limit.': 'agents.globalChat.toolLimit',
+  // The instance has no free database connection right now (issue #600).
+  'The instance is at its database connection limit. Try again in a moment.':
+    'common.databaseBusy',
+}
+
+/**
+ * Messages whose English text spells a number into the sentence. An exact
+ * entry would stop translating the day the backend moves the limit, so the
+ * pattern matches the whole message with that value as a slot.
+ */
+const MESSAGE_PATTERNS: ReadonlyArray<{ pattern: RegExp; key: string }> = [
+  // The calendar refuses a month far from today (issue #598); the router's
+  // window (50 years) is interpolated into the message.
+  {
+    pattern: /^month must be within \d+ years of today$/,
+    key: 'transactions.calendarMonthOutOfRange',
+  },
+]
+
+function knownKey(message: string): string | undefined {
+  return (
+    KNOWN_MESSAGES[message] ??
+    MESSAGE_PATTERNS.find(({ pattern }) => pattern.test(message))?.key
+  )
+}
+
+/** Pydantic prefixes a validator's own message with this. */
+const PYDANTIC_VALUE_ERROR = 'Value error, '
+
+/**
+ * One entry of a 422 validation list, translated when its message is a known
+ * one, else null so the caller keeps the raw `field: message` form.
+ */
+export function translateValidationMessage(msg: string): string | null {
+  const text = msg.startsWith(PYDANTIC_VALUE_ERROR) ? msg.slice(PYDANTIC_VALUE_ERROR.length) : msg
+  const key = knownKey(text)
+  return key && i18n.isInitialized && i18n.exists(key) ? i18n.t(key) : null
 }
 
 /**
@@ -53,10 +140,11 @@ const KNOWN_MESSAGES: Record<string, string> = {
 const KNOWN_CODES: Record<string, string> = {
   import_undo_oversell: 'import.undoOversell',
   import_undo_too_large: 'import.undoTooLarge',
+  user_sole_owner: 'admin.users.soleOwner',
 }
 
 export function translateApiMessage(message: string): string {
-  const key = KNOWN_MESSAGES[message]
+  const key = knownKey(message)
   return key && i18n.isInitialized && i18n.exists(key) ? i18n.t(key) : message
 }
 
@@ -65,12 +153,18 @@ export function translateApiMessage(message: string): string {
  * code when there is one, else its message (translated when a known one).
  */
 export function translateApiDetail(detail: Record<string, unknown>): string | null {
-  const key = typeof detail.code === 'string' ? KNOWN_CODES[detail.code] : undefined
+  const key = typeof detail.code === 'string'
+    ? detail.code === 'quota_exceeded' && typeof detail.counter === 'string'
+      // A usage limit (ADR 0049): the counter picks the sentence.
+      ? quotaMessageKey(detail.counter, false, Number(detail.maximum))
+      : KNOWN_CODES[detail.code]
+    : undefined
   if (key && i18n.isInitialized && i18n.exists(key)) {
     const values: Record<string, string> = {}
     for (const [name, value] of Object.entries(detail)) {
       if (typeof value === 'string' || typeof value === 'number') values[name] = String(value)
     }
+    if (detail.code === 'quota_exceeded') values.label = i18n.t(`quota.counters.${String(detail.counter)}`)
     return i18n.t(key, values)
   }
   const message = detail.message

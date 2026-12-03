@@ -45,13 +45,14 @@ setattr(_pgv, "Vector", _VectorJSON)
 import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
-from sqlalchemy import text  # noqa: E402
+from sqlalchemy import event, text  # noqa: E402
 from sqlalchemy.dialects.postgresql import UUID  # noqa: E402
 from sqlalchemy.ext.compiler import compiles  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker  # noqa: E402
 
 from app.core.database import Base, get_async_session  # noqa: E402
 from app.main import app  # noqa: E402
+from fastapi_users_db_sqlalchemy.generics import GUID  # noqa: E402
 from app.models.user import User  # noqa: E402
 from app.models.passkey import UserPasskey  # noqa: E402,F401
 from app.models.category import Category  # noqa: E402
@@ -98,12 +99,51 @@ engine = create_async_engine(
 TestSessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
+# The income/expenses report buckets its periods with PostgreSQL's `to_char`
+# (and `extract` for weekly). SQLite has neither, so register a minimal
+# emulation of the formats the report uses (daily, monthly, yearly) on the
+# test engine. Weekly is left out: SQLite cannot compile `extract('isoyear')`,
+# and its label helper is covered by the pure-function tests.
+def sqlite_to_char(value, fmt):
+    if value is None:
+        return None
+    year, month, day = str(value)[:10].split("-")
+    if fmt == "YYYY-MM-DD":
+        return f"{year}-{month}-{day}"
+    if fmt == "YYYY-MM":
+        return f"{year}-{month}"
+    if fmt == "YYYY":
+        return year
+    return str(value)[:10]
+
+
+@event.listens_for(engine.sync_engine, "connect")
+def _register_sqlite_to_char(dbapi_connection, _connection_record):
+    dbapi_connection.create_function("to_char", 2, sqlite_to_char)
+
+
 # SQLite gives the PostgreSQL UUID type numeric affinity, corrupting UUID hex
 # that looks like a number. Keep its normal bind/result handling but store text;
 # the dialect-specific hook leaves PostgreSQL's native UUID DDL unchanged.
 @compiles(UUID, "sqlite")
 def _compile_sqlite_uuid(type_, compiler, **kw):
     return "CHAR(32)"
+
+
+# `users.id` is fastapi-users' GUID, which SQLite stores dashed while the
+# columns that point at it store hex, so `users.id = transactions.user_id`
+# never matched here although it does on PostgreSQL (both are `uuid` there).
+# Store it as hex too; reading it back accepts either form.
+_guid_bind = GUID.process_bind_param
+
+
+def _guid_bind_hex(self, value, dialect):
+    if value is None or dialect.name == "postgresql":
+        return _guid_bind(self, value, dialect)
+    return (value if isinstance(value, uuid.UUID) else uuid.UUID(str(value))).hex
+
+
+GUID.process_bind_param = _guid_bind_hex
 
 
 @pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
@@ -666,7 +706,7 @@ def _mock_redis():
 
     with patch("app.core.redis.get_redis", _fake_get_redis), \
          patch("app.core.rate_limit.get_redis", _fake_get_redis), \
-         patch("app.api.custom_auth.get_redis", _fake_get_redis), \
+         patch("app.services.session_service.get_redis", _fake_get_redis), \
          patch("app.api.two_factor.get_redis", _fake_get_redis):
         yield mock
 
@@ -676,12 +716,16 @@ def _mock_redis():
 @pytest.fixture(autouse=True)
 def _no_external_fx_sync():
     """Prevent tests from hitting the real OpenExchangeRates API."""
+    from app.services.fx_rate_service import reset_fx_failure_cache
+
+    reset_fx_failure_cache()
     with patch("app.services.fx_rate_service.OpenExchangeRatesProvider") as provider_class:
         mock_provider = provider_class.return_value
         mock_provider.name = "test"
         mock_provider.fetch_latest = AsyncMock(return_value={})
         mock_provider.fetch_historical = AsyncMock(return_value={})
         yield
+    reset_fx_failure_cache()
 
 
 @pytest.fixture(autouse=True)

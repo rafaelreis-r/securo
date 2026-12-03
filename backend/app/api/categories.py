@@ -50,6 +50,10 @@ async def create_category(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
+    except category_service.CategoryGroupNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
 
 
 @router.get("/{category_id}/rule-usage", response_model=CategoryRuleUsage)
@@ -103,7 +107,10 @@ async def update_category(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
-    except category_service.CategoryVisibilityError as exc:
+    except (
+        category_service.CategoryVisibilityError,
+        category_service.CategoryGroupNotFoundError,
+    ) as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     if not category:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
