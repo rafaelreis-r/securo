@@ -11,6 +11,7 @@ import { useAuth } from '@/contexts/auth-context'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CategoryIcon } from '@/components/category-icon'
 import { BudgetSpendingProgress } from '@/components/budget-spending-progress'
+import { useHasModule } from '@/contexts/workspace-context'
 import type { DrillDownFilter } from '@/components/transaction-drill-down'
 import { cn } from '@/lib/utils'
 
@@ -50,6 +51,7 @@ export function SpendingByCategoryCard({
   // of silently falling back to "all accounts".
   const noAccounts = accountIds !== null && accountIds.length === 0
   const [catSortDesc, setCatSortDesc] = useState(true)
+  const hasModule = useHasModule()
 
   const { data: spending, isLoading: spendingLoading } = useQuery({
     queryKey: ['dashboard', 'spending', month, accountIds],
@@ -60,7 +62,7 @@ export function SpendingByCategoryCard({
   const { data: budgetComparison } = useQuery({
     queryKey: ['budgets', 'comparison', month],
     queryFn: () => budgets.comparison(monthStart),
-    enabled,
+    enabled: enabled && hasModule('budgets'),
   })
 
   const mergedCategories = useMemo(() => {
@@ -139,6 +141,9 @@ export function SpendingByCategoryCard({
                     type: 'debit',
                     from: monthStart,
                     to: monthEnd,
+                    // The category total counts only the user's share of
+                    // a split, as the Expenses card does.
+                    ownShare: true,
                   })}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
