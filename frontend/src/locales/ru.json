@@ -1577,6 +1577,7 @@
     "copyAdjustmentHint": "Необязательно, от -100 до 1000. 5 добавляет 5 %, -10 снимает 10 %.",
     "copyPreviewCount": "Категорий для копирования: {{count}}",
     "copyPreviewTotal": "Итого к копированию: {{amount}}",
+    "copyPreviewKept": "Already set in the target month, unchanged: {{count}} ({{amount}})",
     "copyPreviewEmpty": "В выбранном месяце нет бюджетов для копирования.",
     "copyPreviewError": "Не удалось загрузить исходный месяц.",
     "copyAmountTooLarge": "Скорректированная сумма превышает лимит бюджета. Уменьшите процентную корректировку.",

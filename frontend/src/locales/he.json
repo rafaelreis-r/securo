@@ -1572,6 +1572,7 @@
     "copyAdjustmentHint": "אופציונלי, בין 100- ל-1000. 5 מוסיף 5%, 10- מוריד 10%.",
     "copyPreviewCount": "קטגוריות להעתקה: {{count}}",
     "copyPreviewTotal": "סכום להעתקה: {{amount}}",
+    "copyPreviewKept": "Already set in the target month, unchanged: {{count}} ({{amount}})",
     "copyPreviewEmpty": "לחודש הנבחר אין תקציבים להעתקה.",
     "copyPreviewError": "לא ניתן היה לטעון את חודש המקור.",
     "copyAmountTooLarge": "הסכום המותאם עולה על מגבלת התקציב. יש להקטין את ההתאמה באחוזים.",

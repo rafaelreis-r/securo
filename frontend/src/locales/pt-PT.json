@@ -1564,6 +1564,7 @@
     "copyAdjustmentHint": "Opcional, entre -100 e 1000. 5 acrescenta 5%, -10 reduz 10%.",
     "copyPreviewCount": "Categorias a copiar: {{count}}",
     "copyPreviewTotal": "Total a copiar: {{amount}}",
+    "copyPreviewKept": "Já definidas no mês de destino, sem alteração: {{count}} ({{amount}})",
     "copyPreviewEmpty": "O mês selecionado não tem orçamentos para copiar.",
     "copyPreviewError": "Não foi possível carregar o mês de origem.",
     "copyAmountTooLarge": "O valor ajustado excede o limite de orçamento. Reduza o ajuste percentual.",

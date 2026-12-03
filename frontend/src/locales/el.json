@@ -1560,6 +1560,7 @@
     "copyAdjustmentHint": "Προαιρετικό, από -100 έως 1000. Το 5 προσθέτει 5%, το -10 αφαιρεί 10%.",
     "copyPreviewCount": "Κατηγορίες προς αντιγραφή: {{count}}",
     "copyPreviewTotal": "Σύνολο προς αντιγραφή: {{amount}}",
+    "copyPreviewKept": "Already set in the target month, unchanged: {{count}} ({{amount}})",
     "copyPreviewEmpty": "Ο επιλεγμένος μήνας δεν έχει προϋπολογισμούς προς αντιγραφή.",
     "copyPreviewError": "Δεν ήταν δυνατή η φόρτωση του μήνα προέλευσης.",
     "copyAmountTooLarge": "Το προσαρμοσμένο ποσό υπερβαίνει το όριο προϋπολογισμού. Μειώστε την ποσοστιαία προσαρμογή.",

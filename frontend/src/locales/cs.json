@@ -1644,6 +1644,7 @@
     "copyAdjustmentHint": "Volitelné, mezi -100 a 1000. 5 přidá 5 %, -10 ubere 10 %.",
     "copyPreviewCount": "Kategorie ke zkopírování: {{count}}",
     "copyPreviewTotal": "Celkem ke kopírování: {{amount}}",
+    "copyPreviewKept": "Already set in the target month, unchanged: {{count}} ({{amount}})",
     "copyPreviewEmpty": "Vybraný měsíc nemá žádné rozpočty ke zkopírování.",
     "copyPreviewError": "Zdrojový měsíc se nepodařilo načíst.",
     "copyAmountTooLarge": "Upravená částka překračuje limit rozpočtu. Snižte procentní úpravu.",

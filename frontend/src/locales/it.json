@@ -1564,6 +1564,7 @@
     "copyAdjustmentHint": "Facoltativo, tra -100 e 1000. 5 aggiunge il 5%, -10 toglie il 10%.",
     "copyPreviewCount": "Categorie da copiare: {{count}}",
     "copyPreviewTotal": "Totale da copiare: {{amount}}",
+    "copyPreviewKept": "Already set in the target month, unchanged: {{count}} ({{amount}})",
     "copyPreviewEmpty": "Il mese selezionato non ha budget da copiare.",
     "copyPreviewError": "Impossibile caricare il mese di origine.",
     "copyAmountTooLarge": "L'importo adeguato supera il limite di budget. Riduci la percentuale di adeguamento.",

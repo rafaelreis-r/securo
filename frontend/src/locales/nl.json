@@ -1562,6 +1562,7 @@
     "copyAdjustmentHint": "Optioneel, tussen -100 en 1000. 5 voegt 5% toe, -10 haalt 10% af.",
     "copyPreviewCount": "Te kopiëren categorieën: {{count}}",
     "copyPreviewTotal": "Te kopiëren totaal: {{amount}}",
+    "copyPreviewKept": "Already set in the target month, unchanged: {{count}} ({{amount}})",
     "copyPreviewEmpty": "De gekozen maand heeft geen budgetten om te kopiëren.",
     "copyPreviewError": "De bronmaand kon niet worden geladen.",
     "copyAmountTooLarge": "Het aangepaste bedrag overschrijdt de budgetlimiet. Verlaag de procentuele aanpassing.",

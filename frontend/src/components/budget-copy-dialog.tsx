@@ -158,6 +158,10 @@ export function BudgetCopyDialog({ open, onOpenChange, targetMonth, targetBudget
     for (const budget of sourceBudgets ?? []) sourceByCategory.set(budget.category_id, budget)
 
     const rows: number[] = []
+    // Categories the target month already resolves to keep their amount
+    // (usually a recurring budget), so they are listed apart instead of
+    // vanishing from the preview.
+    const kept: number[] = []
     let overLimit = false
     for (const [categoryId, budget] of sourceByCategory) {
       const copiedCents = adjustedCents(budget.amount, adjustmentPercent)
@@ -165,13 +169,17 @@ export function BudgetCopyDialog({ open, onOpenChange, targetMonth, targetBudget
       // category it would otherwise skip.
       if (copiedCents >= MAX_BUDGET_CENTS) overLimit = true
       const existingCents = targetCents.get(categoryId)
-      if (existingCents !== undefined && (!overwriteExisting || existingCents === copiedCents)) continue
+      if (existingCents !== undefined && (!overwriteExisting || existingCents === copiedCents)) {
+        kept.push(existingCents)
+        continue
+      }
       rows.push(copiedCents)
     }
-    return { rows, overLimit }
+    return { rows, kept, overLimit }
   }, [sourceBudgets, targetBudgets, overwriteExisting, adjustmentPercent])
   const rowsToCopy = preview.rows
   const copiedTotal = rowsToCopy.reduce((sum, cents) => sum + cents, 0) / 100
+  const keptTotal = preview.kept.reduce((sum, cents) => sum + cents, 0) / 100
 
   const copyMutation = useMutation({
     // The options and the workspace come from the confirmation, not from the
@@ -283,12 +291,15 @@ export function BudgetCopyDialog({ open, onOpenChange, targetMonth, targetBudget
               <p role="alert" className="text-destructive">{t('budgets.copyPreviewError')}</p>
             ) : preview.overLimit ? (
               <p role="alert" className="text-destructive">{t('budgets.copyAmountTooLarge')}</p>
-            ) : rowsToCopy.length === 0 ? (
+            ) : rowsToCopy.length === 0 && preview.kept.length === 0 ? (
               <p className="text-muted-foreground">{t('budgets.copyPreviewEmpty')}</p>
             ) : (
               <>
                 <p className="text-foreground">{t('budgets.copyPreviewCount', { count: rowsToCopy.length })}</p>
                 <p className="text-muted-foreground">{t('budgets.copyPreviewTotal', { amount: mask(formatCurrency(copiedTotal, currency, locale)) })}</p>
+                {preview.kept.length > 0 && (
+                  <p className="text-muted-foreground">{t('budgets.copyPreviewKept', { count: preview.kept.length, amount: mask(formatCurrency(keptTotal, currency, locale)) })}</p>
+                )}
               </>
             )}
           </div>
