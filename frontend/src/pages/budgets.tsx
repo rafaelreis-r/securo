@@ -216,7 +216,7 @@ export default function BudgetsPage() {
   const totalOf = (kinds: (kind: Category['kind']) => boolean) => allCategories
     .filter((category) => kinds(category.kind))
     .reduce((sum, category) => sum + (parsedDraftFor(category.id) ?? 0), 0)
-  const totalBudget = totalOf((kind) => kind !== 'income' && kind !== 'investment')
+  const totalBudget = totalOf((kind) => kind === 'fixed' || kind === 'variable' || kind === 'occasional')
   const totalIncome = totalOf((kind) => kind === 'income')
   const totalInvestment = totalOf((kind) => kind === 'investment')
   const rowFor = (suggestion: BudgetSuggestion) =>
