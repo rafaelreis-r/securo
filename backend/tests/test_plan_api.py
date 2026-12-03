@@ -355,10 +355,24 @@ async def test_year_grid_lists_installments_still_to_come(
     assert committed[4] == D("400")
     assert committed[5] == D("400") + D("250") - D("50")
     assert committed[3] == D("0")
-    # They are still to come, so no block's actual moved.
+    # They count in their category and block as committed: part of the
+    # actual, and marked apart so the screen can say it has not happened yet.
     rows = resp.json()["rows"]
     (variable,) = [r for r in rows if r["level"] == "block" and r["block"] == "variable_spending"]
-    assert D(variable["cells"][4]["actual"]) == D("0")
+    (fixed,) = [r for r in rows if r["level"] == "block" and r["block"] == "fixed_spending"]
+    (groceries,) = [r for r in rows if r["level"] == "category" and r["name"] == "Groceries"]
+    assert (D(variable["cells"][4]["actual"]), D(variable["cells"][4]["committed"])) == (D("400"), D("400"))
+    assert (D(groceries["cells"][5]["actual"]), D(groceries["cells"][5]["committed"])) == (D("350"), D("350"))
+    assert (D(fixed["cells"][5]["actual"]), D(fixed["cells"][5]["committed"])) == (D("250"), D("250"))
+    # The posted April installment is a plain actual, not committed.
+    assert (D(groceries["cells"][3]["actual"]), D(groceries["cells"][3]["committed"])) == (D("400"), D("0"))
+    assert D(groceries["total"]["committed"]) == D("750")
+
+    month = await client.get("/api/budgets/plan/month", params={"month": "2025-06-01"}, headers=auth_headers)
+    blocks = {b["block"]: b for b in month.json()["blocks"]}
+    (line,) = [x for x in blocks["variable_spending"]["lines"] if x["name"] == "Groceries"]
+    assert (D(line["actual"]), D(line["committed"])) == (D("350"), D("350"))
+    assert D(blocks["fixed_spending"]["committed"]) == D("250")
 
 
 
