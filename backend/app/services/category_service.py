@@ -103,7 +103,7 @@ def set_category_kind(category: Category, kind: CategoryKind) -> None:
 def kind_for_legacy_row(name: str, treat_as_transfer: bool) -> CategoryKind:
     """The kind of a category saved before kinds existed (an old backup).
 
-    Same reading as migration 125, minus the income group, which a single row
+    Same reading as migration 149, minus the income group, which a single row
     cannot see: the Investments category is an investment, any other
     transfer-like one a transfer, the rest variable.
     """

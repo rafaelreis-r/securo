@@ -52,9 +52,30 @@ INCOME_GROUP_NAMES = (
 )
 
 
+# Same backfill as the official 125, which a database that ran this fork's
+# old 125 skips unless it was moved back to 124 first.
+BUDGET_CURRENCY_BACKFILL_SQL = """
+UPDATE budgets
+SET currency = COALESCE(users.preferences::json ->> 'currency_display', :fallback)
+FROM users
+WHERE users.id = budgets.user_id
+"""
+
+
 def upgrade() -> None:
     bind = op.get_bind()
     if "kind" in {c["name"] for c in sa.inspect(bind).get_columns("categories")}:
+        # The fork's old 125 already gave every category its kind, which
+        # people may have changed since: keep them. If the database was not
+        # moved back to 124 first, the official 125 never ran; its backfill
+        # gives the same result run twice, so run it here.
+        from app.core.config import get_settings
+
+        bind.execute(
+            sa.text(BUDGET_CURRENCY_BACKFILL_SQL).bindparams(
+                fallback=get_settings().default_currency
+            )
+        )
         return
     op.add_column(
         "categories",

@@ -28,14 +28,25 @@ set by hand as they are.
    UPDATE alembic_version SET version_num = '124'
    WHERE version_num = '125'
      AND EXISTS (SELECT 1 FROM information_schema.columns
-                 WHERE table_name = 'categories' AND column_name = 'kind')
+                 WHERE table_schema = current_schema()
+                   AND table_name = 'categories' AND column_name = 'kind')
      AND NOT EXISTS (SELECT 1 FROM information_schema.columns
-                     WHERE table_name = 'import_logs' AND column_name = 'ofx_utc_dates');
+                     WHERE table_schema = current_schema()
+                       AND table_name = 'import_logs' AND column_name = 'ofx_utc_dates');
    ```
 
    The official `125` only fills `budgets.currency` from each owner's
    display currency. The column already exists, so running it on our
-   database is safe.
+   database is safe. If this step is forgotten, `149` runs the same
+   backfill, so the budget currency is still filled.
+
+## Known limits
+
+- The plan reads budgets and spending in the stored primary amounts, not in
+  each viewer's currency as Budgets now does. A household that uses one
+  currency sees the same numbers in both.
+- A category paid back more than it cost shows negative in its spending
+  block in the plan; Budgets shows zero there.
 
 4. Start the new images. The `migrate` step runs `alembic upgrade head`,
    from `124` through `149`.

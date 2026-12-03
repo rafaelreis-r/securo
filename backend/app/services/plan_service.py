@@ -684,7 +684,8 @@ async def get_year_sources(
     `KIND_RULES` rule; `category_id` None is the uncategorized line (its
     debits). The owner split offsets and other workspaces' shares that
     `_load_movements` folds in per category are not spread over payees, so
-    with split bills the sources can sum to a bit more than the category row.
+    with split bills or linked reimbursements the sources can sum to more
+    than the category row.
     The largest `SOURCES_SHOWN` sources are listed; the rest fold into one.
     """
     start, end = date(year, 1, 1), date(year + 1, 1, 1)

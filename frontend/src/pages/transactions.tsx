@@ -2501,12 +2501,7 @@ export default function TransactionsPage() {
               aria-label={selectionAllExcluded ? t('transactions.includeAction') : t('transactions.excludeAction')}
               className="h-8 px-3 shrink-0 text-sm"
             >
-              {selectionAllExcluded
-                ? <ChartColumn size={15} className="2xl:me-1.5" />
-                : <ChartNoAxesColumn size={15} className="2xl:me-1.5" />}
-              <span className="hidden 2xl:inline">
-                {selectionAllExcluded ? t('transactions.includeAction') : t('transactions.excludeAction')}
-              </span>
+              {selectionAllExcluded ? <ChartColumn size={15} /> : <ChartNoAxesColumn size={15} />}
             </Button>
 
             <div className="w-px bg-border/60 self-stretch" />
