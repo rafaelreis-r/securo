@@ -4049,7 +4049,9 @@
       "byCategory": "Por categoría",
       "hint": "Haz clic en un mes para ajustar sus metas en Presupuestos. La inversión es neta: aplicado menos rescatado. Resultado es el ingreso menos inversión neta, gasto fijo y gasto variable, es decir, el efectivo que sobra. Cuotas son las compras en cuotas ya registradas que aún caerán en el mes.",
       "committed": "Cuotas",
-      "committedHint": "Cuotas de la tarjeta ya registradas que todavía caerán ese mes."
+      "committedHint": "Cuotas de la tarjeta ya registradas que todavía caerán ese mes.",
+      "includesCommitted": "Includes {{amount}} in card installments still to come",
+      "resultOwedOnly": "Only what card installments already owe; income has not come in yet."
     },
     "flow": {
       "applied": "Aportes",

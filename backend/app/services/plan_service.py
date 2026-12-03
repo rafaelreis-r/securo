@@ -79,12 +79,18 @@ _ZERO = Decimal("0")
 
 @dataclass(frozen=True)
 class Movement:
-    """Posted money of one category in one month, already filtered to what counts."""
+    """Money of one category in one month, already filtered to what counts.
+
+    `committed`: card installments on the books that have not happened yet
+    (pending, or dated after today), debits less credits. They count in the
+    spending actual of their month, marked apart.
+    """
 
     month: date
     category_id: Optional[uuid.UUID]  # None: uncategorized
     debit: Decimal
     credit: Decimal
+    committed: Decimal = Decimal("0")
 
 
 @dataclass(frozen=True)
@@ -205,12 +211,14 @@ def fold_month(
     """
     debit: dict[Optional[uuid.UUID], Decimal] = defaultdict(lambda: _ZERO)
     credit: dict[Optional[uuid.UUID], Decimal] = defaultdict(lambda: _ZERO)
+    committed: dict[Optional[uuid.UUID], Decimal] = defaultdict(lambda: _ZERO)
     for m in moves:
         if m.month != month:
             continue
         key = m.category_id if m.category_id in cats else None
         debit[key] += m.debit
         credit[key] += m.credit
+        committed[key] += m.committed
 
     lines_by_block: dict[PlanBlock, list[PlanLine]] = {b: [] for b in PlanBlock}
     for cat in cats.values():
@@ -219,12 +227,14 @@ def fold_month(
             continue
         line_planned = planned.get(cat.id)
         d, c = debit.get(cat.id, _ZERO), credit.get(cat.id, _ZERO)
-        if line_planned is None and d == 0 and c == 0:
+        line_committed = committed.get(cat.id, _ZERO)
+        if line_planned is None and d == 0 and c == 0 and line_committed == 0:
             continue
         if rule.actual is ActualRule.CREDITS_MINUS_DEBITS:
             actual, counter = c - d, d
         else:  # DEBITS_MINUS_CREDITS: refunds lower spending, redemptions lower investment
             actual, counter = d - c, c
+        actual += line_committed
         lines_by_block[rule.block].append(
             PlanLine(
                 category_id=cat.id,
@@ -237,13 +247,19 @@ def fold_month(
                 planned=line_planned,
                 actual=actual,
                 counter_flow=counter,
+                committed=line_committed,
             )
         )
 
-    d, c = debit.get(None, _ZERO), credit.get(None, _ZERO)
-    if d != 0 or c != 0:
+    # Uncategorized posted credits stay out of the actual (they show as
+    # counter_flow); committed is already debits less credits, as it is for
+    # categories.
+    d, c, k = debit.get(None, _ZERO), credit.get(None, _ZERO), committed.get(None, _ZERO)
+    if d != 0 or c != 0 or k != 0:
         lines_by_block[PlanBlock.VARIABLE_SPENDING].append(
-            PlanLine(category_id=None, name=UNCATEGORIZED_NAME, actual=d, counter_flow=c)
+            PlanLine(
+                category_id=None, name=UNCATEGORIZED_NAME, actual=d + k, counter_flow=c, committed=k
+            )
         )
 
     income_actual = sum((line.actual for line in lines_by_block[PlanBlock.INCOME]), _ZERO)
@@ -259,6 +275,7 @@ def fold_month(
                 block=block,
                 planned=_sum_planned(line.planned for line in lines),
                 actual=block_actual,
+                committed=sum((line.committed for line in lines), _ZERO),
                 over_is_bad=over_is_bad[block],
                 share_of_income=_share(block_actual, income_actual),
                 lines=lines,
@@ -410,12 +427,15 @@ async def _load_movements(
 
 async def _load_committed_installments(
     session: AsyncSession, workspace_id: uuid.UUID, start: date, end: date
-) -> dict[date, Decimal]:
-    """Installments that will count but have not yet, per month of [start, end).
+) -> list[Movement]:
+    """Installments that will count but have not yet, per month and category of [start, end).
 
     The rows `_load_movements` leaves out for being pending or dated after
     today, narrowed to installments (`total_installments` set) in spending
     categories, on the same reporting date. Debits minus credits.
+
+    Counted whole: a split with group members comes off only once the row
+    posts, since the split offsets read posted rows dated up to today.
     """
     accounting_mode = await get_credit_card_accounting_mode(session)
     report_date = reporting_date_col(accounting_mode)
@@ -435,9 +455,9 @@ async def _load_committed_installments(
     )
     result = await session.execute(
         with_category_lines(
-            select(report_date, Transaction.type, func.sum(line_primary_or_amount())).select_from(
-                Transaction
-            )
+            select(
+                report_date, category, Transaction.type, func.sum(line_primary_or_amount())
+            ).select_from(Transaction)
         )
         .where(
             Transaction.workspace_id == workspace_id,
@@ -449,13 +469,16 @@ async def _load_committed_installments(
             counts_as_user_pnl(category),
             spending_category,
         )
-        .group_by(report_date, Transaction.type)
+        .group_by(report_date, category, Transaction.type)
     )
-    committed: dict[date, Decimal] = defaultdict(lambda: _ZERO)
-    for day, tx_type, total in result.all():
+    committed: dict[tuple[date, Optional[uuid.UUID]], Decimal] = defaultdict(lambda: _ZERO)
+    for day, cat_id, tx_type, total in result.all():
         sign = 1 if tx_type == "debit" else -1
-        committed[day.replace(day=1)] += sign * Decimal(str(total or 0))
-    return committed
+        committed[(day.replace(day=1), cat_id)] += sign * Decimal(str(total or 0))
+    return [
+        Movement(month=m, category_id=cat_id, debit=_ZERO, credit=_ZERO, committed=_money(total))
+        for (m, cat_id), total in committed.items()
+    ]
 
 
 async def _month_plans(
@@ -468,6 +491,7 @@ async def _month_plans(
     cats = await _load_categories(session, workspace_id)
     budgets = await _load_budgets(session, workspace_id, end)
     moves = await _load_movements(session, workspace_id, user_id, months[0], end)
+    moves += await _load_committed_installments(session, workspace_id, months[0], end)
     by_month: dict[date, list[Movement]] = defaultdict(list)
     for m in moves:
         by_month[m.month].append(m)
@@ -484,12 +508,18 @@ async def get_month_plan(
     return plan
 
 
-def _cell(month: date, planned: Iterable[Optional[Decimal]], actual: Iterable[Decimal]) -> GridCell:
-    return GridCell(month=month, planned=_sum_planned(planned), actual=sum(actual, _ZERO))
+def _cell(month: date, cells: Iterable[GridCell]) -> GridCell:
+    cells = list(cells)
+    return GridCell(
+        month=month,
+        planned=_sum_planned(c.planned for c in cells),
+        actual=sum((c.actual for c in cells), _ZERO),
+        committed=sum((c.committed for c in cells), _ZERO),
+    )
 
 
 def _total(year: int, cells: list[GridCell]) -> GridCell:
-    return _cell(date(year, 1, 1), (c.planned for c in cells), (c.actual for c in cells))
+    return _cell(date(year, 1, 1), cells)
 
 
 async def get_year_grid(
@@ -504,7 +534,7 @@ async def get_year_grid(
     for block_index, block in enumerate(PlanBlock):
         summaries = [plan.blocks[block_index] for plan in plans]
         block_cells = [
-            GridCell(month=month, planned=s.planned, actual=s.actual)
+            GridCell(month=month, planned=s.planned, actual=s.actual, committed=s.committed)
             for month, s in zip(months, summaries)
         ]
         rows.append(
@@ -531,7 +561,12 @@ async def get_year_grid(
             for month in months:
                 line = cells_by_line[cat_id].get(month)
                 out.append(
-                    GridCell(month=month, planned=line.planned, actual=line.actual)
+                    GridCell(
+                        month=month,
+                        planned=line.planned,
+                        actual=line.actual,
+                        committed=line.committed,
+                    )
                     if line
                     else GridCell(month=month)
                 )
@@ -596,11 +631,7 @@ async def get_year_grid(
             members = [m for m in ordered if m.group_id == line.group_id]
             member_rows = [category_row(m) for m in members]
             group_cells = [
-                _cell(
-                    month,
-                    (r.cells[i].planned for r in member_rows),
-                    (r.cells[i].actual for r in member_rows),
-                )
+                _cell(month, (r.cells[i] for r in member_rows))
                 for i, month in enumerate(months)
             ]
             rows.append(
@@ -618,13 +649,12 @@ async def get_year_grid(
                 rows.append(member_row)
                 rows.extend(flow_rows(member))
 
-    committed = await _load_committed_installments(
-        session, workspace_id, months[0], _add_months(months[-1], 1)
-    )
     return YearGrid(
         year=year,
         rows=rows,
-        committed=[_money(committed.get(month, _ZERO)) for month in months],
+        committed=[
+            _money(sum((block.committed for block in plan.blocks), _ZERO)) for plan in plans
+        ],
     )
 
 

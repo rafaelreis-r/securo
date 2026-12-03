@@ -2,15 +2,20 @@ import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { budgets as budgetsApi } from '@/lib/api'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Clock } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { PLAN_STATUS_TEXT, blockOverIsBad, planStatus } from '@/lib/plan-utils'
 import type { PlanBlock, PlanGridCell, PlanGridRow, YearGrid } from '@/types'
 
 function Cell({ cell, overIsBad, money, emphasis }: { cell: PlanGridCell; overIsBad: boolean; money: (value: number) => string; emphasis?: boolean }) {
+  const { t } = useTranslation()
   const status = planStatus(cell.planned, cell.actual, overIsBad)
   return (
-    <td className={cn('px-2 py-1.5 text-end text-xs tabular-nums whitespace-nowrap', emphasis && 'font-semibold')}>
+    <td
+      title={cell.committed !== 0 ? t('plan.summary.includesCommitted', { amount: money(cell.committed) }) : undefined}
+      className={cn('px-2 py-1.5 text-end text-xs tabular-nums whitespace-nowrap', emphasis && 'font-semibold')}
+    >
+      {cell.committed !== 0 && <Clock size={10} aria-hidden className="inline me-1 align-[-1px] text-amber-600 dark:text-amber-400" />}
       <span className="text-muted-foreground">{cell.planned === null ? '—' : money(cell.planned)}</span>
       <span className="text-muted-foreground/60"> / </span>
       <span className={cn(status === 'none' ? 'text-foreground' : PLAN_STATUS_TEXT[status])}>{money(cell.actual)}</span>

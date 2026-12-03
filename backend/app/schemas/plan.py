@@ -35,6 +35,9 @@ class PlanLine(BaseModel):
     # Total of movements in the opposite direction of the kind, e.g. credits
     # inside a spending category. Non-zero means the category mixes flows.
     counter_flow: Decimal = Decimal("0")
+    # Part of `actual` that is card installments still to come (pending, or
+    # dated after today): already owed, not yet happened.
+    committed: Decimal = Decimal("0")
     share_of_income: Optional[float] = None  # actual / income actual of the month
 
 
@@ -42,6 +45,7 @@ class BlockSummary(BaseModel):
     block: PlanBlock
     planned: Optional[Decimal] = None  # sum of the lines' planned; None when no line has one
     actual: Decimal = Decimal("0")
+    committed: Decimal = Decimal("0")  # sum of the lines' committed
     over_is_bad: bool
     share_of_income: Optional[float] = None
     lines: list[PlanLine] = []
@@ -57,6 +61,7 @@ class GridCell(BaseModel):
     month: date
     planned: Optional[Decimal] = None
     actual: Decimal = Decimal("0")
+    committed: Decimal = Decimal("0")  # part of `actual`, see PlanLine.committed
 
 
 class GridRow(BaseModel):
@@ -77,9 +82,9 @@ class GridRow(BaseModel):
 class YearGrid(BaseModel):
     year: int
     rows: list[GridRow]  # block row, then its groups, each followed by its categories
-    # Installments already on the books that have not counted yet (pending, or
-    # dated after today), per month Jan..Dec, spending categories only. They
-    # land in the actual of their month once posted; never part of `rows`.
+    # Installments already on the books that have not happened yet (pending, or
+    # dated after today), per month Jan..Dec, spending categories only. Already
+    # inside the rows' actual, as each cell's `committed`.
     committed: list[Decimal] = []
 
 

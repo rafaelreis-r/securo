@@ -38,14 +38,15 @@ describe('normalizeMonthPlan', () => {
     const plan = normalizeMonthPlan({
       month: '2026-10-01', income_planned: '50000.00',
       blocks: [{
-        block: 'fixed_spending', planned: null, actual: '-12.50', over_is_bad: true, share_of_income: null,
-        lines: [{ category_id: null, name: 'x', icon: null, color: null, group_id: null, group_name: null, kind: null, planned: '1.10', actual: '2', counter_flow: '0.00', share_of_income: null }],
+        block: 'fixed_spending', planned: null, actual: '-12.50', committed: '2.00', over_is_bad: true, share_of_income: null,
+        lines: [{ category_id: null, name: 'x', icon: null, color: null, group_id: null, group_name: null, kind: null, planned: '1.10', actual: '2', counter_flow: '0.00', committed: '2.00', share_of_income: null }],
       }],
     })
     expect(plan.income_planned).toBe(50000)
     expect(plan.blocks[0].planned).toBeNull()
     expect(plan.blocks[0].actual).toBe(-12.5)
-    expect(plan.blocks[0].lines[0]).toMatchObject({ planned: 1.1, actual: 2, counter_flow: 0 })
+    expect(plan.blocks[0].committed).toBe(2)
+    expect(plan.blocks[0].lines[0]).toMatchObject({ planned: 1.1, actual: 2, counter_flow: 0, committed: 2 })
   })
 })
 
@@ -62,10 +63,10 @@ describe('groupPlanLines', () => {
 
 describe('summarizeYear', () => {
   const cells = (values: [number | null, number][]) =>
-    values.map(([planned, actual], index) => ({ month: `2026-${String(index + 1).padStart(2, '0')}-01`, planned, actual }))
+    values.map(([planned, actual], index) => ({ month: `2026-${String(index + 1).padStart(2, '0')}-01`, planned, actual, committed: 0 }))
   const block = (name: PlanBlock, values: [number | null, number][]) => ({
     level: 'block' as const, block: name, group_id: null, group_name: null, category_id: null, name, kind: null,
-    cells: cells(values), total: { month: '2026-01-01', planned: null, actual: 0 },
+    cells: cells(values), total: { month: '2026-01-01', planned: null, actual: 0, committed: 0 },
   })
   const months = (first: [number | null, number], second: [number | null, number]) =>
     [first, second, ...Array.from({ length: 10 }, (): [number | null, number] => [null, 0])]

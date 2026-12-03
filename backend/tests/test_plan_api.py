@@ -355,11 +355,51 @@ async def test_year_grid_lists_installments_still_to_come(
     assert committed[4] == D("400")
     assert committed[5] == D("400") + D("250") - D("50")
     assert committed[3] == D("0")
-    # They are still to come, so no block's actual moved.
+    # They count in their category and block as committed: part of the
+    # actual, and marked apart so the screen can say it has not happened yet.
     rows = resp.json()["rows"]
     (variable,) = [r for r in rows if r["level"] == "block" and r["block"] == "variable_spending"]
-    assert D(variable["cells"][4]["actual"]) == D("0")
+    (fixed,) = [r for r in rows if r["level"] == "block" and r["block"] == "fixed_spending"]
+    (groceries,) = [r for r in rows if r["level"] == "category" and r["name"] == "Groceries"]
+    assert (D(variable["cells"][4]["actual"]), D(variable["cells"][4]["committed"])) == (D("400"), D("400"))
+    assert (D(groceries["cells"][5]["actual"]), D(groceries["cells"][5]["committed"])) == (D("350"), D("350"))
+    assert (D(fixed["cells"][5]["actual"]), D(fixed["cells"][5]["committed"])) == (D("250"), D("250"))
+    # The posted April installment is a plain actual, not committed.
+    assert (D(groceries["cells"][3]["actual"]), D(groceries["cells"][3]["committed"])) == (D("400"), D("0"))
+    assert D(groceries["total"]["committed"]) == D("750")
 
+    month = await client.get("/api/budgets/plan/month", params={"month": "2025-06-01"}, headers=auth_headers)
+    blocks = {b["block"]: b for b in month.json()["blocks"]}
+    (line,) = [x for x in blocks["variable_spending"]["lines"] if x["name"] == "Groceries"]
+    assert (D(line["actual"]), D(line["committed"])) == (D("350"), D("350"))
+    assert D(blocks["fixed_spending"]["committed"]) == D("250")
+
+
+
+@pytest.mark.asyncio
+async def test_committed_counts_a_posted_future_installment_once_and_the_uncategorized(
+    client: AsyncClient, session: AsyncSession, auth_headers, plan_world, test_user, test_workspace,
+    monkeypatch,
+):
+    from app.services import plan_service
+
+    monkeypatch.setattr(plan_service, "app_today", lambda: date(2025, 5, 15))
+    s = Seed(session, test_user.id, test_workspace.id)
+    s.account = (await session.get(Account, (await _first_account_id(session, test_workspace.id))))
+    c = plan_world
+    # Posted but dated after today: committed, and not also a plain actual.
+    s.tx("100", "debit", date(2025, 5, 20), c["groceries"], installment_number=2, total_installments=3)
+    s.tx("40", "debit", date(2025, 5, 10), c["groceries"], installment_number=1, total_installments=3)
+    s.tx("70", "debit", date(2025, 6, 5), None, status="pending", installment_number=2, total_installments=2)
+    await session.commit()
+
+    resp = await client.get("/api/budgets/plan/year", params={"year": 2025}, headers=auth_headers)
+    assert resp.status_code == 200, resp.text
+    rows = resp.json()["rows"]
+    (groceries,) = [r for r in rows if r["level"] == "category" and r["name"] == "Groceries"]
+    assert (D(groceries["cells"][4]["actual"]), D(groceries["cells"][4]["committed"])) == (D("140"), D("100"))
+    (uncategorized,) = [r for r in rows if r["level"] == "category" and r["category_id"] is None]
+    assert (D(uncategorized["cells"][5]["actual"]), D(uncategorized["cells"][5]["committed"])) == (D("70"), D("70"))
 
 
 @pytest.mark.asyncio

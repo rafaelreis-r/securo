@@ -19,7 +19,7 @@ vi.mock('@/hooks/use-privacy-mode', () => ({
 
 const line = (overrides: Record<string, unknown>) => ({
   category_id: 'c', name: 'Line', icon: 'circle-help', color: '#000', group_id: 'g', group_name: 'Group',
-  kind: 'variable', planned: null, actual: '0.00', counter_flow: '0.00', share_of_income: null, ...overrides,
+  kind: 'variable', planned: null, actual: '0.00', counter_flow: '0.00', committed: '0.00', share_of_income: null, ...overrides,
 })
 
 // Decimals arrive as strings, as the API sends them.
@@ -28,19 +28,19 @@ const monthPayload = {
   income_planned: '50000.00',
   blocks: [
     {
-      block: 'income', planned: '50000.00', actual: '48000.00', over_is_bad: false, share_of_income: 1,
+      block: 'income', planned: '50000.00', actual: '48000.00', committed: '0.00', over_is_bad: false, share_of_income: 1,
       lines: [line({ category_id: 'salary', name: 'Salary', kind: 'income', group_id: 'g-inc', group_name: 'Earnings', planned: '50000.00', actual: '48000.00' })],
     },
     {
-      block: 'investment', planned: '10000.00', actual: '12000.00', over_is_bad: false, share_of_income: 0.25,
+      block: 'investment', planned: '10000.00', actual: '12000.00', committed: '0.00', over_is_bad: false, share_of_income: 0.25,
       lines: [line({ category_id: 'broker', name: 'Broker', kind: 'investment', group_id: 'g-inv', group_name: 'Investments', planned: '10000.00', actual: '12000.00' })],
     },
     {
-      block: 'fixed_spending', planned: '20000.00', actual: '22000.00', over_is_bad: true, share_of_income: 0.4583,
+      block: 'fixed_spending', planned: '20000.00', actual: '22000.00', committed: '0.00', over_is_bad: true, share_of_income: 0.4583,
       lines: [line({ category_id: 'rent', name: 'Rent paid', kind: 'fixed', group_id: 'g-home', group_name: 'Housing', planned: '20000.00', actual: '22000.00', counter_flow: '300.00' })],
     },
     {
-      block: 'variable_spending', planned: null, actual: '5000.00', over_is_bad: true, share_of_income: 0.1042,
+      block: 'variable_spending', planned: null, actual: '5000.00', committed: '0.00', over_is_bad: true, share_of_income: 0.1042,
       lines: [
         line({ category_id: 'trip', name: 'Trip', kind: 'occasional', group_id: 'g-fun', group_name: 'Leisure', actual: '4000.00' }),
         line({ category_id: null, name: 'Uncategorized', kind: null, group_id: null, group_name: null, actual: '1000.00' }),
@@ -49,12 +49,21 @@ const monthPayload = {
   ],
 }
 
-const cells = (planned: string | null, actual: string) =>
-  Array.from({ length: 12 }, (_, index) => ({ month: `2026-${String(index + 1).padStart(2, '0')}-01`, planned, actual }))
+// November has nothing yet; December has only installments still to come,
+// which the fixed rows already count in their actual as committed.
+const cells = (planned: string | null, actual: string, block: string) =>
+  Array.from({ length: 12 }, (_, index) => {
+    const month = `2026-${String(index + 1).padStart(2, '0')}-01`
+    if (index === 10) return { month, planned, actual: '0.00', committed: '0.00' }
+    if (index === 11) return block === 'fixed_spending'
+      ? { month, planned, actual: '1500.00', committed: '1500.00' }
+      : { month, planned, actual: '0.00', committed: '0.00' }
+    return { month, planned, actual, committed: '0.00' }
+  })
 
 const gridRow = (level: string, block: string, name: string, planned: string | null, actual: string, extra: Record<string, unknown> = {}) => ({
   level, block, name, group_id: null, group_name: null, category_id: null, kind: null,
-  cells: cells(planned, actual), total: { month: '2026-01-01', planned: planned === null ? null : String(Number(planned) * 12), actual: String(Number(actual) * 12) },
+  cells: cells(planned, actual, block), total: { month: '2026-01-01', planned: planned === null ? null : String(Number(planned) * 12), actual: String(Number(actual) * 12), committed: block === 'fixed_spending' ? '1500.00' : '0.00' },
   ...extra,
 })
 
@@ -181,8 +190,16 @@ describe('Plan page, year', () => {
     // November has not happened yet; December already has installments due.
     const november = within(table).getByRole('row', { name: /November/ })
     expect(within(november).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['—', '—', '—', '—', '—', '—'])
+    // December owes installments already: they count in fixed and in the
+    // result, marked as still to come, while its income stays unknown.
     const december = within(table).getByRole('row', { name: /December/ })
-    expect(within(december).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['—', '—', '—', '—', '$1,500.00', '—'])
+    expect(within(december).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['—', '—', '$1,500.00', '—', '$1,500.00', '-$1,500.00'])
+    const [, , decemberFixed, , , decemberResult] = within(december).getAllByRole('cell')
+    expect(decemberFixed).toHaveAttribute('title', t('plan.summary.includesCommitted', { amount: '$1,500.00' }))
+    expect(decemberResult).toHaveAttribute('title', t('plan.summary.resultOwedOnly'))
+    // The year total of fixed carries those installments too, and says so.
+    const [, , yearFixed] = within(year).getAllByRole('cell')
+    expect(yearFixed).toHaveAttribute('title', t('plan.summary.includesCommitted', { amount: '$1,500.00' }))
   })
 
   it('links each month to its targets in Budgets', async () => {

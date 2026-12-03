@@ -4049,7 +4049,9 @@
       "byCategory": "Por categoria",
       "hint": "Clique num mês para ajustar as metas dele em Orçamentos. Investimento é o líquido: aplicado menos resgatado. Resultado é a renda menos investimento líquido, gasto fixo e gasto variável, ou seja, a sobra de caixa. Parcelas são as compras parceladas já lançadas que ainda vão cair no mês.",
       "committed": "Parcelas",
-      "committedHint": "Parcelas do cartão já lançadas que ainda vão cair naquele mês."
+      "committedHint": "Parcelas do cartão que ainda vão cair naquele mês. No Real, elas já estão somadas em Fixo e Variável.",
+      "includesCommitted": "Inclui {{amount}} em parcelas do cartão ainda a vencer",
+      "resultOwedOnly": "Só o que as parcelas do cartão já comprometem; a renda ainda não entrou."
     },
     "flow": {
       "applied": "Aplicações",

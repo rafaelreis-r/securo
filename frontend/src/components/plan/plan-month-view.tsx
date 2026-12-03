@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ChevronDown } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Clock } from 'lucide-react'
 import { CategoryIcon } from '@/components/category-icon'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
@@ -20,11 +20,14 @@ export interface PlanFormatters {
   percent: (ratio: number | null) => string
 }
 
-function Metric({ label, value, className }: { label: string; value: string; className?: string }) {
+function Metric({ label, value, className, note }: { label: string; value: string; className?: string; note?: string }) {
   return (
     <div className="min-w-0">
       <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd className={cn('text-sm font-semibold tabular-nums text-foreground break-words', className)}>{value}</dd>
+      <dd title={note} className={cn('text-sm font-semibold tabular-nums text-foreground break-words', className)}>
+        {note && <Clock size={12} aria-hidden className="inline me-1 align-[-1px] text-amber-600 dark:text-amber-400" />}
+        {value}
+      </dd>
     </div>
   )
 }
@@ -54,7 +57,13 @@ function LineRow({ line, overIsBad, format }: { line: PlanLine; overIsBad: boole
         </div>
       </th>
       <td className="px-2 py-2 text-end text-sm tabular-nums text-muted-foreground">{line.planned === null ? '—' : format.money(line.planned)}</td>
-      <td className="px-2 py-2 text-end text-sm tabular-nums text-foreground">{format.money(line.actual)}</td>
+      <td
+        title={line.committed !== 0 ? t('plan.summary.includesCommitted', { amount: format.money(line.committed) }) : undefined}
+        className="px-2 py-2 text-end text-sm tabular-nums text-foreground"
+      >
+        {line.committed !== 0 && <Clock size={12} aria-hidden className="inline me-1 align-[-1px] text-amber-600 dark:text-amber-400" />}
+        {format.money(line.actual)}
+      </td>
       <td className={cn('px-2 py-2 text-end text-sm tabular-nums', STATUS_TEXT[status])}>{difference === null ? '—' : format.money(difference)}</td>
       <td className="px-4 sm:px-5 py-2 text-end text-sm tabular-nums text-muted-foreground">{format.percent(line.share_of_income)}</td>
     </tr>
@@ -83,7 +92,11 @@ function BlockCard({ block, format }: { block: PlanBlockSummary; format: PlanFor
           </div>
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <Metric label={t('plan.planned')} value={block.planned === null ? '—' : format.money(block.planned)} />
-            <Metric label={t('plan.actual')} value={format.money(block.actual)} />
+            <Metric
+              label={t('plan.actual')}
+              value={format.money(block.actual)}
+              note={block.committed !== 0 ? t('plan.summary.includesCommitted', { amount: format.money(block.committed) }) : undefined}
+            />
             <Metric label={t('plan.difference')} value={difference === null ? '—' : format.money(difference)} className={STATUS_TEXT[status]} />
             <Metric label={t('plan.shareOfIncome')} value={format.percent(block.share_of_income)} />
           </dl>
