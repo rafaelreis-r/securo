@@ -4786,6 +4786,7 @@
     },
     "count": "{{count}}×",
     "pending": "pendente",
-    "expected": "Recorrentes previstos para o mês"
+    "expected": "Recorrentes previstos para o mês",
+    "reimbursedNote": "Pago {{paid}}; o resto voltou como reembolso ligado."
   }
 }

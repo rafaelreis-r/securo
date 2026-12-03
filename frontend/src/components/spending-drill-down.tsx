@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { CategoryIcon } from '@/components/category-icon'
 import { BudgetSpendingProgress } from '@/components/budget-spending-progress'
 import { cn } from '@/lib/utils'
-import { establishmentOf, paymentMethodOf, type DrillAccount } from '@/lib/spending-places'
+import { establishmentOf, paymentMethodOf, type DrillAccount, countedAmountOf } from '@/lib/spending-places'
 import type { Category, CategoryGroup, Transaction } from '@/types'
 
 export type { DrillAccount }
@@ -379,7 +379,7 @@ function EstablishmentLevel({
     for (const tx of data ?? []) {
       const name = establishmentOf(tx)
       const row = byPlace.get(name) ?? { name, total: 0, items: [] }
-      row.total += Number(tx.amount_primary ?? tx.amount)
+      row.total += countedAmountOf(tx)
       row.items.push(tx)
       byPlace.set(name, row)
     }
@@ -443,7 +443,14 @@ function EstablishmentLevel({
                         </span>
                         <span className="block truncate text-[11px] text-muted-foreground">{methodLabel(tx)}</span>
                       </span>
-                      <span className="text-xs tabular-nums text-foreground">{money(Number(tx.amount_primary ?? tx.amount))}</span>
+                      <span
+                        className="text-xs tabular-nums text-foreground"
+                        title={countedAmountOf(tx) !== Number(tx.amount_primary ?? tx.amount)
+                          ? t('spending.reimbursedNote', { paid: money(Number(tx.amount_primary ?? tx.amount)) })
+                          : undefined}
+                      >
+                        {money(countedAmountOf(tx))}
+                      </span>
                     </button>
                   </li>
                 ))}

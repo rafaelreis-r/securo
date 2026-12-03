@@ -4787,6 +4787,7 @@
     },
     "count": "{{count}}×",
     "pending": "pending",
-    "expected": "Recurring expected this month"
+    "expected": "Recurring expected this month",
+    "reimbursedNote": "Paid {{paid}}; the rest came back as a linked reimbursement."
   }
 }

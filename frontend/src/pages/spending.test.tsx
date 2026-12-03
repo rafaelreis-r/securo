@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useLocation } from 'react-router-dom'
 
 import SpendingPage from '@/pages/spending'
-import { establishmentOf, paymentMethodOf } from '@/lib/spending-places'
+import { countedAmountOf, establishmentOf, paymentMethodOf } from '@/lib/spending-places'
 import { renderWithProviders, t } from '@/test/utils'
 
 const api = vi.hoisted(() => ({
@@ -174,5 +174,14 @@ describe('paymentMethodOf', () => {
     expect(paymentMethodOf({ description: 'Pix enviado FULANO', card_masked_number: null }, checking)).toEqual({ kind: 'pix' })
     expect(paymentMethodOf({ description: 'Pagamento de boleto ESCOLA', card_masked_number: null }, checking)).toEqual({ kind: 'boleto' })
     expect(paymentMethodOf({ description: 'TAR PACOTE', card_masked_number: null }, checking)).toEqual({ kind: 'debit' })
+  })
+})
+
+describe('countedAmountOf', () => {
+  it('counts an expense less what linked reimbursements paid back, as the category total does', () => {
+    expect(countedAmountOf({ amount: 300, amount_primary: null, reimbursement_role: 'anchor', reimbursement_net: 100 })).toBe(100)
+    expect(countedAmountOf({ amount: 300, amount_primary: 300, reimbursement_role: null, reimbursement_net: null })).toBe(300)
+    // The reimbursement itself is not an expense of the category.
+    expect(countedAmountOf({ amount: 200, amount_primary: null, reimbursement_role: 'counterpart', reimbursement_net: 0 })).toBe(200)
   })
 })

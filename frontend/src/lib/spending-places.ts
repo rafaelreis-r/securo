@@ -44,3 +44,15 @@ export function paymentMethodOf(tx: Pick<Transaction, 'description' | 'card_mask
   return { kind: 'debit' }
 }
 
+
+/**
+ * What a transaction counts for in its category, in the display currency: its
+ * amount less what linked reimbursements pay back, as the category totals
+ * count it.
+ */
+export function countedAmountOf(tx: Pick<Transaction, 'amount' | 'amount_primary' | 'reimbursement_role' | 'reimbursement_net'>): number {
+  const shown = Number(tx.amount_primary ?? tx.amount)
+  if (tx.reimbursement_role !== 'anchor' || tx.reimbursement_net === null || tx.reimbursement_net === undefined) return shown
+  const own = Number(tx.amount)
+  return own === 0 ? shown : shown * (Number(tx.reimbursement_net) / own)
+}
